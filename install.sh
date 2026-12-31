@@ -4,10 +4,10 @@ set -eu
 SRC="$(cd "$(dirname "$0")" && pwd)/pre-push"
 DEST=${AGENT_GUARD_INSTALL_DIR:-"$HOME/.local/share/agent-git-guard"}
 MODE=${1:-}
-case "$MODE" in
-  ''|--migrate-legacy) ;;
-  *) echo 'cannot install guard "argument": use no argument or --migrate-legacy' >&2; exit 1 ;;
-esac
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$MODE" != --migrate-legacy ]; }; then
+  echo 'cannot install guard "argument": use no argument or --migrate-legacy' >&2
+  exit 1
+fi
 
 # Probe the capability, not a version string. Unsupported Git must not leave a
 # global hook path that silently disables a repository's own hooks.
