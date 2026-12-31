@@ -2,6 +2,7 @@
 """Exercise configured hooks with real local pushes and isolated Git configuration."""
 import json
 import os
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -162,6 +163,27 @@ p = run(["git", "push", "origin", "HEAD:refs/heads/main"], work, env, False)
 check("empty remote main creation rejected", p.returncode != 0 and "cannot push ref" in p.stderr)
 p = run(["git", "push", "origin", "HEAD:refs/heads/task"], work, env, False)
 check("empty remote task creation allowed", p.returncode == 0 and run(["git", "--git-dir", str(origin), "rev-parse", "refs/heads/task"], work, env).stdout == run(["git", "rev-parse", "HEAD"], work, env).stdout)
+
+root, work, env = fixture("relative-install")
+relative_dir = "relative guard's files"
+run([str(ROOT / "install.sh")], work, dict(env, AGENT_GUARD_INSTALL_DIR=relative_dir))
+command = run(["git", "config", "--global", "--get", "hook.agent-git-guard.command"], work, env).stdout
+check("relative install records absolute command",
+      shlex.split(command) == [str(work / relative_dir / "pre-push"), "--config-hook"])
+other = root / "other-worktree"
+run(["git", "worktree", "add", "-qb", "relative-install-test", str(other)], work, env)
+p = run(["git", "push", "origin", "relative-install-test"], other, env, False)
+check("relative install works from another worktree", p.returncode == 0)
+
+# Installing into the source directory should register the existing hook in place.
+source = work / "installer-source"
+source.mkdir()
+for filename in ("install.sh", "pre-push"):
+    shutil.copy2(ROOT / filename, source / filename)
+p = run(["./install.sh"], source, dict(env, AGENT_GUARD_INSTALL_DIR="."), False)
+command = run(["git", "config", "--global", "--get", "hook.agent-git-guard.command"], work, env).stdout
+check("in-place install succeeds",
+      p.returncode == 0 and shlex.split(command) == [str(source / "pre-push"), "--config-hook"])
 
 root, work, env = fixture("installer")
 config = root / "gitconfig"

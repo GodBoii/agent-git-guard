@@ -1,7 +1,7 @@
 #!/bin/sh
 # Register a configured hook without replacing repository hook paths.
 set -eu
-SRC="$(cd "$(dirname "$0")" && pwd)/pre-push"
+SRC="$(CDPATH='' cd -P "$(dirname "$0")" && pwd)/pre-push"
 DEST=${AGENT_GUARD_INSTALL_DIR:-"$HOME/.local/share/agent-git-guard"}
 MODE=${1:-}
 case "$MODE" in
@@ -30,7 +30,11 @@ elif [ "$CURRENT" = "$HOME/.git-hooks" ] || [ "$CURRENT" = '~/.git-hooks' ]; the
 fi
 
 mkdir -p "$DEST"
-cp "$SRC" "$DEST/pre-push"
+# Configured hooks run from other repositories, not the installer's cwd.
+DEST="$(CDPATH='' cd -P "$DEST" && pwd)"
+if [ "$SRC" != "$DEST/pre-push" ]; then
+  cp "$SRC" "$DEST/pre-push"
+fi
 chmod +x "$DEST/pre-push"
 # Quote the executable path as shell data, including spaces and apostrophes.
 quoted=$(printf "%s" "$DEST/pre-push" | sed "s/'/'\\\\''/g")
