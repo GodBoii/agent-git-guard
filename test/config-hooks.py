@@ -174,6 +174,19 @@ p = run([str(ROOT / "install.sh")], work, env, False)
 check("legacy migration requires explicit install option", p.returncode != 0 and config.read_bytes() == before)
 run([str(ROOT / "install.sh"), "--migrate-legacy"], work, env)
 check("legacy migration restores native hook lookup", run(["git", "config", "--global", "--get", "core.hooksPath"], work, env, False).returncode == 1)
+# A misspelled flag or surplus argument must never start an install or migration.
+for idx, args in enumerate(([""], ["--bogus"], ["", "--bogus"], ["--migrate-legacy", "--dry-run"])):
+    candidate = root / f"invalid-install-{idx}"
+    candidate_config = root / f"invalid-config-{idx}"
+    candidate_env = dict(env, AGENT_GUARD_INSTALL_DIR=str(candidate), GIT_CONFIG_GLOBAL=str(candidate_config))
+    run(["git", "config", "--global", "core.hooksPath", "~/.git-hooks"], work, candidate_env)
+    before = candidate_config.read_bytes()
+    p = run([str(ROOT / "install.sh"), *args], work, candidate_env, False)
+    check(f"invalid installer arguments {args!r} report usage without writing",
+          p.returncode == 1 and p.stdout == "" and
+          p.stderr.strip() == 'cannot install guard "argument": use no argument or --migrate-legacy' and
+          candidate_config.read_bytes() == before and not candidate.exists())
+
 fakebin = root / "fakebin"
 fakebin.mkdir()
 real_git = shutil.which("git")
